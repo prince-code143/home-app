@@ -2,6 +2,8 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <application
+        android:icon="@drawable/ic_home_automation"
+        android:roundIcon="@drawable/ic_home_automation"
         android:allowBackup="true"
         android:label="My Home 3D"
         android:theme="@style/AppTheme"
