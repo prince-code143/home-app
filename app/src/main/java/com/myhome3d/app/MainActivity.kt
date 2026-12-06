@@ -69,7 +69,15 @@ class MainActivity : ComponentActivity() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(navy); setPadding(18, 20, 18, 28) }
         val scroller = ScrollView(this).apply { addView(root) }
         setContentView(scroller)
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 12, 14, 12); background = rounded(panel, 24f) }\n        val mark = TextView(this).apply { text = "⌂"; textSize = 30f; setTextColor(cyan); setPadding(0,0,12,0) }\n        brand.addView(mark)\n        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }\n        brandText.addView(TextView(this).apply { text = "MY HOME 3D"; textSize = 12f; letterSpacing = .18f; setTextColor(cyan); setTypeface(typeface, Typeface.BOLD) })\n        brandText.addView(TextView(this).apply { text = title; textSize = 19f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD) })\n        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))\n        root.addView(brand, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14 })\n        return root
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(14, 12, 14, 12); background = rounded(panel, 24f) }
+        val mark = TextView(this).apply { text = "⌂"; textSize = 30f; setTextColor(cyan); setPadding(0,0,12,0) }
+        brand.addView(mark)
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandText.addView(TextView(this).apply { text = "MY HOME 3D"; textSize = 12f; letterSpacing = .18f; setTextColor(cyan); setTypeface(typeface, Typeface.BOLD) })
+        brandText.addView(TextView(this).apply { text = title; textSize = 19f; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD) })
+        brand.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(brand, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 14 })
+        return root
     }
     private fun text(parent: LinearLayout, value: String, size: Int = 15, color: Int = pale, bold: Boolean = false) {
         parent.addView(TextView(this).apply { text = value; textSize = size.toFloat(); setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD); setPadding(2, 7, 2, 7) })
@@ -174,7 +182,8 @@ class MainActivity : ComponentActivity() {
         val w = field(box, "Width (metres)", r.width.toString())
         val l = field(box, "Length (metres)", r.length.toString())
         val h = field(box, "Height (metres)", r.height.toString())
-        text(box, "Enter the measured internal room size. All values are in metres (m).", 12, muted)\n        AlertDialog.Builder(this).setTitle("ROOM DIMENSIONS  /  ${r.name}").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+        text(box, "Enter the measured internal room size. All values are in metres (m).", 12, muted)
+        AlertDialog.Builder(this).setTitle("ROOM DIMENSIONS  /  ${r.name}").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
             r.width = w.text.toString().toDoubleOrNull()?.coerceIn(1.0, 30.0) ?: r.width
             r.length = l.text.toString().toDoubleOrNull()?.coerceIn(1.0, 30.0) ?: r.length
             r.height = h.text.toString().toDoubleOrNull()?.coerceIn(1.8, 8.0) ?: r.height
