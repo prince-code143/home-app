@@ -179,20 +179,20 @@ class MainActivity : ComponentActivity() {
 
     private fun dimensionsDialog(r: RoomData) {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 5, 20, 5) }
-        val w = field(box, "Width (metres)", r.width.toString())
-        val l = field(box, "Length (metres)", r.length.toString())
-        val h = field(box, "Height (metres)", r.height.toString())
+        val w = field(box, "WIDTH  ·  Left to right (metres)", r.width.toString())
+        val h = field(box, "HEIGHT  ·  Floor to ceiling (metres)", r.height.toString())
+        val d = field(box, "DEPTH  ·  Front to back (metres)", r.length.toString())
         text(box, "Enter the measured internal room size. All values are in metres (m).", 12, muted)
         AlertDialog.Builder(this).setTitle("ROOM DIMENSIONS  /  ${r.name}").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
             r.width = w.text.toString().toDoubleOrNull()?.coerceIn(1.0, 30.0) ?: r.width
-            r.length = l.text.toString().toDoubleOrNull()?.coerceIn(1.0, 30.0) ?: r.length
             r.height = h.text.toString().toDoubleOrNull()?.coerceIn(1.8, 8.0) ?: r.height
+            r.length = d.text.toString().toDoubleOrNull()?.coerceIn(1.0, 30.0) ?: r.length
             saveState(); Toast.makeText(this, "Dimensions saved", Toast.LENGTH_SHORT).show()
         }.show()
     }
     private fun field(parent: LinearLayout, label: String, value: String): EditText {
-        parent.addView(TextView(this).apply { text = label; setTextColor(Color.WHITE) })
-        return EditText(this).also { it.setSingleLine(); it.inputType = 8192; it.setText(value); parent.addView(it) }
+        parent.addView(TextView(this).apply { text = label; textSize = 13f; setTypeface(typeface, Typeface.BOLD); setTextColor(cyan); setPadding(2, 12, 2, 3) })
+        return EditText(this).also { it.setSingleLine(); it.inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL; it.setText(value); it.textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(muted); setPadding(14, 10, 14, 10); background = rounded(panel, 14f); parent.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 5 }) }
     }
 
     private fun roomTypeSpinner(parent: LinearLayout, selectedValue: String): Spinner {
