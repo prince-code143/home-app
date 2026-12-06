@@ -13,7 +13,6 @@ import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.util.Locale
 
 private val navy = Color.rgb(7, 21, 47)
@@ -21,7 +20,7 @@ private val panel = Color.rgb(18, 40, 82)
 private val blue = Color.rgb(20, 145, 255)
 private val pale = Color.rgb(231, 239, 255)
 
-class RoomData(val name: String, val kind: String) {
+class RoomData(var name: String, var kind: String) {
     val surfaces = linkedSetOf<String>()
     var width = 4.0
     var length = 4.0
@@ -38,7 +37,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSurface = ""
     private var pendingPhotoFile: File? = null
 
-    private val pickPlan = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    private val pickPlan = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             floorPlan = uri.toString(); saveState(); renderHome()
@@ -50,15 +49,16 @@ class MainActivity : ComponentActivity() {
             r.surfaces.add(pendingSurface)
             pendingPhotoFile?.let { r.photos[pendingSurface] = it.absolutePath }
             saveState(); renderRoom()
+            Toast.makeText(this, "$pendingSurface photo saved", Toast.LENGTH_SHORT).show()
+        } else {
+            pendingPhotoFile?.delete()
+            Toast.makeText(this, "Photo capture cancelled. Please try again.", Toast.LENGTH_SHORT).show()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         loadState()
-        if (rooms.isEmpty()) {
-            rooms.addAll(listOf(RoomData("Room 1", "Bedroom"), RoomData("Room 2", "Bedroom"), RoomData("Room 3", "Living Room"), RoomData("Kitchen", "Kitchen"), RoomData("Bathroom", "Bathroom")))
-        }
         renderHome()
     }
 
@@ -69,12 +69,11 @@ class MainActivity : ComponentActivity() {
         text(root, title, 27, Color.WHITE, true)
         return root
     }
-
     private fun text(parent: LinearLayout, value: String, size: Int = 15, color: Int = pale, bold: Boolean = false) {
         parent.addView(TextView(this).apply { text = value; textSize = size.toFloat(); setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD); setPadding(2, 7, 2, 7) })
     }
     private fun button(parent: LinearLayout, label: String, action: () -> Unit) {
-        parent.addView(Button(this).apply { text = label; isAllCaps = false; setTextColor(Color.WHITE); setBackgroundTintList(android.content.res.ColorStateList.valueOf(blue)); setOnClickListener { action() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 7; bottomMargin = 5 })
+        parent.addView(Button(this).apply { text = label; isAllCaps = false; setTextColor(Color.WHITE); setBackgroundTintList(android.content.res.ColorStateList.valueOf(blue)); setOnClickListener { action() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 6; bottomMargin = 4 })
     }
     private fun card(parent: LinearLayout, label: String) {
         parent.addView(TextView(this).apply { text = label; textSize = 16f; setTextColor(Color.WHITE); setPadding(13, 12, 13, 12); setBackgroundColor(panel) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
@@ -83,38 +82,57 @@ class MainActivity : ComponentActivity() {
     private fun renderHome() {
         val p = base("⌂  My Home 3D")
         text(p, "SCAN  •  BUILD  •  EXPLORE", 13, Color.LTGRAY)
-        text(p, "●  OFFLINE MODE — No account, cloud or AI connection", 13, Color.GREEN, true)
-        card(p, "1   FLOOR PLAN")
-        text(p, if (floorPlan == null) "No plan uploaded yet" else "Floor plan selected ✓")
-        button(p, if (floorPlan == null) "Upload 2D Floor Plan" else "Change Floor Plan") { pickPlan.launch("image/*") }
-        card(p, "2   SELECT ROOM TO SCAN")
+        text(p, "OFFLINE PROJECT • Data stays on this phone", 13, Color.GREEN, true)
+        card(p, "1   YOUR 2D FLOOR PLAN")
+        button(p, if (floorPlan == null) "Choose floor plan image" else "Change floor plan image") { pickPlan.launch(arrayOf("image/*")) }
+        val plan = floorPlan
+        if (plan != null) {
+            try {
+                val image = ImageView(this).apply {
+                    setImageURI(Uri.parse(plan)); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundColor(Color.WHITE); setPadding(4,4,4,4)
+                }
+                p.addView(image, LinearLayout.LayoutParams(-1, 260).apply { topMargin = 8 })
+                text(p, "Floor plan preview • Use the drawing as your room reference", 12, Color.LTGRAY)
+            } catch (_: Exception) { text(p, "Could not display this image. Please choose it again.", 12, Color.YELLOW) }
+        } else text(p, "No floor plan selected yet.", 13, Color.LTGRAY)
+        card(p, "2   ROOMS")
+        if (rooms.isEmpty()) text(p, "No rooms added. Add rooms from your own floor plan.", 13, Color.LTGRAY)
         rooms.forEachIndexed { i, r ->
             val status = if (r.done() == 6) "✓ Complete" else "${r.done()}/6 surfaces"
-            button(p, "${r.name}  •  ${r.kind}  •  $status") { selected = i; renderRoom() }
+            button(p, "${r.name}  •  $status") { selected = i; renderRoom() }
+            button(p, "Edit / Rename / Delete  •  ${r.name}") { manageRoom(i) }
         }
-        button(p, "+ Add another room") { addRoomDialog() }
-        card(p, "PROJECT")
-        button(p, "Open combined 3D preview") { renderCombined() }
-        text(p, "Data is saved on this phone. Exported OBJ files can be uploaded to GitHub or opened in a 3D viewer.", 12, Color.LTGRAY)
+        button(p, "+ Add room") { addRoomDialog() }
+        card(p, "3   HOME MODEL")
+        button(p, "Open combined home overview") { renderCombined() }
+        text(p, "Room scans and dimensions are saved locally. This version makes dimension-based room models; it does not claim photo-to-accurate-3D reconstruction.", 12, Color.YELLOW)
     }
 
     private fun renderRoom() {
+        if (selected !in rooms.indices) { renderHome(); return }
         val r = rooms[selected]
-        val p = base("${r.name}  •  ${r.kind}")
+        val p = base("${r.name}  •  Room scan")
         button(p, "← Back to home") { renderHome() }
-        text(p, "GUIDED SURFACE CAPTURE", 18, Color.WHITE, true)
-        text(p, "Choose one surface, point the camera at it and take a reference photo. Repeat for all six surfaces.", 13, Color.LTGRAY)
+        text(p, "GUIDED SIX-SURFACE CAPTURE", 18, Color.WHITE, true)
+        text(p, "Move around the room and capture each surface. The camera opens for every capture.", 13, Color.LTGRAY)
         val names = listOf("Left Wall", "Right Wall", "Front Wall", "Back Wall", "Floor", "Ceiling")
         names.forEach { s ->
             val done = r.surfaces.contains(s)
-            button(p, (if (done) "✓  " else "○  ") + s + if (done) "  • captured" else "  • capture") { capture(s) }
+            button(p, (if (done) "✓  " else "○  ") + s + if (done) " • captured (retake)" else " • capture") { capture(s) }
+            val path = r.photos[s]
+            if (path != null && File(path).exists()) {
+                val preview = ImageView(this).apply { setImageURI(Uri.fromFile(File(path))); adjustViewBounds = true; maxHeight = 130; scaleType = ImageView.ScaleType.CENTER_CROP }
+                p.addView(preview, LinearLayout.LayoutParams(-1, 110))
+            }
         }
         card(p, "SCAN PROGRESS  •  ${r.done()} / 6")
-        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 6; this.progress = r.done(); progressTintList = android.content.res.ColorStateList.valueOf(Color.GREEN) }
-        p.addView(progress, LinearLayout.LayoutParams(-1, 18))
-        button(p, "Enter room dimensions") { dimensionsDialog(r) }
-        button(p, "Generate basic 3D room + OBJ") { generateRoom(r) }
-        text(p, "Note: the photos are stored locally as scan references. This starter build does not infer exact geometry from photos; enter measured dimensions for the room model.", 12, Color.YELLOW)
+        p.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 6; progress = r.done(); progressTintList = android.content.res.ColorStateList.valueOf(Color.GREEN)
+        }, LinearLayout.LayoutParams(-1, 18))
+        button(p, "Set measured room dimensions") { dimensionsDialog(r) }
+        button(p, "Create dimension-based 3D room") { generateRoom(r) }
+        text(p, "Important: these are reference photos, not depth measurements. Real-world dimensions must be measured and entered for scale. Accurate automatic photo reconstruction is not included.", 12, Color.YELLOW)
     }
 
     private fun capture(surface: String) {
@@ -131,6 +149,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun manageRoom(index: Int) {
+        val r = rooms[index]
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 5, 20, 5) }
+        val name = field(box, "Room name", r.name)
+        val kind = field(box, "Room type / note", r.kind)
+        AlertDialog.Builder(this).setTitle("Edit room").setView(box)
+            .setNeutralButton("Delete") { _, _ ->
+                AlertDialog.Builder(this).setTitle("Delete ${r.name}?").setMessage("This removes its saved scan data from this project.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+                        rooms.removeAt(index); selected = 0; saveState(); renderHome()
+                    }.show()
+            }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                r.name = name.text.toString().trim().ifBlank { r.name }
+                r.kind = kind.text.toString().trim().ifBlank { "Room" }
+                saveState(); renderHome()
+            }.show()
+    }
+
     private fun dimensionsDialog(r: RoomData) {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 5, 20, 5) }
         val w = field(box, "Width (metres)", r.width.toString())
@@ -144,14 +180,17 @@ class MainActivity : ComponentActivity() {
         }.show()
     }
     private fun field(parent: LinearLayout, label: String, value: String): EditText {
-        parent.addView(TextView(this).apply { text = label })
-        return EditText(this).also { it.setSingleLine(); it.inputType = 8194; it.setText(value); parent.addView(it) }
+        parent.addView(TextView(this).apply { text = label; setTextColor(Color.WHITE) })
+        return EditText(this).also { it.setSingleLine(); it.inputType = 8192; it.setText(value); parent.addView(it) }
     }
 
     private fun addRoomDialog() {
-        val input = EditText(this).apply { hint = "e.g. Study Room" }
-        AlertDialog.Builder(this).setTitle("Add room").setView(input).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
-            val n = input.text.toString().trim(); if (n.isNotEmpty()) { rooms.add(RoomData(n, "Custom Room")); saveState(); renderHome() }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 5, 20, 5) }
+        val name = field(box, "Room name", "")
+        val kind = field(box, "Room type / note (optional)", "Room")
+        AlertDialog.Builder(this).setTitle("Add a room").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
+            val n = name.text.toString().trim()
+            if (n.isNotEmpty()) { rooms.add(RoomData(n, kind.text.toString().trim().ifBlank { "Room" })); saveState(); renderHome() }
         }.show()
     }
 
@@ -161,26 +200,25 @@ class MainActivity : ComponentActivity() {
         val p = base("3D ROOM PREVIEW")
         text(p, "${r.name}  •  ${r.width}m × ${r.length}m × ${r.height}m", 16, Color.WHITE, true)
         p.addView(RoomPreview(this, r), LinearLayout.LayoutParams(-1, 420))
-        text(p, "OBJ exported locally: ${file.name}", 12, Color.GREEN)
+        text(p, "OBJ saved locally: ${file.name}", 12, Color.GREEN)
         button(p, "Share / Export OBJ") {
             val uri = FileProvider.getUriForFile(this, "$packageName.provider", file)
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }, "Export 3D model"))
         }
-        button(p, "Back to ${r.name}") { renderRoom() }
+        button(p, "Back to room") { renderRoom() }
     }
 
     private fun renderCombined() {
-        val p = base("COMBINED HOME PREVIEW")
-        text(p, "Room layout overview", 15, Color.LTGRAY)
+        val p = base("COMBINED HOME OVERVIEW")
+        text(p, "Saved rooms and scan status", 15, Color.LTGRAY)
         rooms.forEach { r -> card(p, "${r.name}  •  ${r.width} × ${r.length} × ${r.height} m  •  ${r.done()}/6 captures") }
-        text(p, "This overview lists each room independently. Automatic alignment to the uploaded drawing is not implemented in this starter version.", 12, Color.YELLOW)
+        text(p, "This is a room list, not yet a spatially aligned single-house 3D model. Room placement against the floor-plan drawing still needs to be set manually in a future version.", 12, Color.YELLOW)
         button(p, "Back to home") { renderHome() }
     }
 
     private fun objFor(r: RoomData): String {
         val x = r.width.toFloat(); val y = r.height.toFloat(); val z = r.length.toFloat()
-        return """# My Home 3D basic room box (metres)
-# Dimensions: ${r.width} x ${r.length} x ${r.height}
+        return """# My Home 3D dimension-based room (metres)
 o ${safe(r.name)}
 v 0 0 0
 v $x 0 0
@@ -230,8 +268,7 @@ f 5 6 7 8
 private class RoomPreview(context: Context, private val room: RoomData) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        canvas.drawColor(Color.rgb(9, 25, 55))
+        super.onDraw(canvas); canvas.drawColor(Color.rgb(9, 25, 55))
         val cx = width * .5f; val cy = height * .57f
         val sx = (width * .12f / maxOf(room.width, room.length, 3.0)).toFloat()
         val a = room.width.toFloat() * sx * 1.3f; val b = room.length.toFloat() * sx * 1.3f; val h = room.height.toFloat() * sx * 1.7f
