@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
             val r = rooms[selected]
             r.surfaces.add(pendingSurface)
             pendingPhotoFile?.let { r.photos[pendingSurface] = it.absolutePath }
-            saveState(); renderScanner()
+            saveState(); renderRoom()
         }
     }
 
