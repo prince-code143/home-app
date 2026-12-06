@@ -163,7 +163,7 @@ class MainActivity : ComponentActivity() {
         val r = rooms[index]
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 5, 20, 5) }
         val name = field(box, "Room name", r.name)
-        val kind = field(box, "Room type / note", r.kind)
+        val kind = roomTypeSpinner(box, r.kind)
         AlertDialog.Builder(this).setTitle("Edit room").setView(box)
             .setNeutralButton("Delete") { _, _ ->
                 AlertDialog.Builder(this).setTitle("Delete ${r.name}?").setMessage("This removes its saved scan data from this project.")
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
                     }.show()
             }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
                 r.name = name.text.toString().trim().ifBlank { r.name }
-                r.kind = kind.text.toString().trim().ifBlank { "Room" }
+                r.kind = kind.selectedItem?.toString() ?: "Other"
                 saveState(); renderHome()
             }.show()
     }
@@ -195,13 +195,23 @@ class MainActivity : ComponentActivity() {
         return EditText(this).also { it.setSingleLine(); it.inputType = 8192; it.setText(value); parent.addView(it) }
     }
 
+    private fun roomTypeSpinner(parent: LinearLayout, selectedValue: String): Spinner {
+        parent.addView(TextView(this).apply { text = "ROOM TYPE  /  SELECT CATEGORY"; textSize = 13f; setTypeface(typeface, Typeface.BOLD); setTextColor(cyan); setPadding(2, 12, 2, 4) })
+        val options = listOf("Bedroom", "Living Room", "Kitchen", "Bathroom", "Dining Room", "Balcony", "Study / Office", "Garage", "Store Room", "Corridor", "Other")
+        return Spinner(this).also { spinner ->
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+            spinner.setSelection(options.indexOf(selectedValue).let { if (it < 0) options.lastIndex else it })
+            parent.addView(spinner, LinearLayout.LayoutParams(-1, 52))
+        }
+    }
+
     private fun addRoomDialog() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 5, 20, 5) }
         val name = field(box, "Room name", "")
-        val kind = field(box, "Room type / note (optional)", "Room")
+        val kind = roomTypeSpinner(box, "Bedroom")
         AlertDialog.Builder(this).setTitle("Add a room").setView(box).setNegativeButton("Cancel", null).setPositiveButton("Add") { _, _ ->
             val n = name.text.toString().trim()
-            if (n.isNotEmpty()) { rooms.add(RoomData(n, kind.text.toString().trim().ifBlank { "Room" })); saveState(); renderHome() }
+            if (n.isNotEmpty()) { rooms.add(RoomData(n, kind.selectedItem?.toString() ?: "Other")); saveState(); renderHome() }
         }.show()
     }
 
